@@ -7,6 +7,7 @@ interface CustomerAuthModalProps {
   onClose: () => void;
   initialMode?: 'login' | 'register';
   onSuccess?: () => void;
+  onNavigateAdmin?: () => void;
 }
 
 export function CustomerAuthModal({
@@ -14,6 +15,7 @@ export function CustomerAuthModal({
   onClose,
   initialMode = 'login',
   onSuccess,
+  onNavigateAdmin,
 }: CustomerAuthModalProps) {
   const { loginCustomer, registerCustomer, loginCustomerWithGoogle } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
@@ -228,6 +230,21 @@ export function CustomerAuthModal({
         >
           Continue with Google
         </button>
+
+        {onNavigateAdmin && (
+          <div className="mt-5 pt-4 border-t border-slate-100 text-center">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onNavigateAdmin();
+              }}
+              className="text-xs font-medium text-slate-500 hover:text-slate-900 transition-colors"
+            >
+              Are you an administrator? Sign in to Admin Portal →
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

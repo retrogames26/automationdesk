@@ -13,7 +13,12 @@ function getInitialPortal(): 'customer' | 'admin' {
   if (typeof window === 'undefined') return 'customer';
   const path = window.location.pathname;
   const hash = window.location.hash;
-  if (path.startsWith('/admin') || hash.startsWith('#/admin')) {
+  const params = new URLSearchParams(window.location.search);
+  if (
+    path.startsWith('/admin') ||
+    hash.startsWith('#/admin') ||
+    params.get('portal') === 'admin'
+  ) {
     return 'admin';
   }
   return 'customer';

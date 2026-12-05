@@ -221,22 +221,19 @@ export function CustomerPortal({ onNavigateAdmin }: CustomerPortalProps) {
                 setSelectedEnquiryView(null);
               }}
               className={`whitespace-nowrap shrink-0 transition-colors ${
-                tab === 'enquiries' ? 'text-slate-900 underline underline-offset-4' : 'hover:text-slate-900'
+                tab === 'enquiries' || tab === 'quotations'
+                  ? 'text-slate-900 underline underline-offset-4'
+                  : 'hover:text-slate-900'
               }`}
             >
               My Enquiries
             </button>
             <button
               type="button"
-              onClick={() => {
-                setTab('quotations');
-                setSelectedEnquiryView(null);
-              }}
-              className={`whitespace-nowrap shrink-0 transition-colors ${
-                tab === 'quotations' ? 'text-slate-900 underline underline-offset-4' : 'hover:text-slate-900'
-              }`}
+              onClick={onNavigateAdmin}
+              className="whitespace-nowrap shrink-0 transition-colors hover:text-slate-900"
             >
-              Quotations
+              Admin
             </button>
           </nav>
 
@@ -286,6 +283,13 @@ export function CustomerPortal({ onNavigateAdmin }: CustomerPortalProps) {
               </button>
             )
           )}
+          <button
+            type="button"
+            onClick={onNavigateAdmin}
+            className="whitespace-nowrap shrink-0 py-1 text-slate-700"
+          >
+            Admin
+          </button>
         </div>
       </header>
 
@@ -589,21 +593,32 @@ export function CustomerPortal({ onNavigateAdmin }: CustomerPortalProps) {
               </div>
             ) : (
               <>
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
-                    <h1 className="text-2xl font-semibold text-slate-900">My Enquiries</h1>
+                    <h1 className="text-2xl font-semibold text-slate-900">
+                      My Enquiries & Quotations
+                    </h1>
                     <p className="text-sm text-slate-500 mt-1">
-                      Track your submitted home automation requirements and view matched products.
+                      Track your submitted home automation requirements, matched products, and official quotations.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setTab('configurator')}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 text-white text-xs font-medium rounded-lg hover:bg-slate-800 transition-colors"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    New Enquiry
-                  </button>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setTab('quotations')}
+                      className="px-3.5 py-2 border border-slate-200 bg-white text-slate-800 text-xs font-medium rounded-lg hover:bg-slate-50 transition-colors"
+                    >
+                      View Quotations ({quotations.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTab('configurator')}
+                      className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 text-white text-xs font-medium rounded-lg hover:bg-slate-800 transition-colors"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      New Enquiry
+                    </button>
+                  </div>
                 </div>
 
                 {enquiries.length === 0 ? (
@@ -809,6 +824,7 @@ export function CustomerPortal({ onNavigateAdmin }: CustomerPortalProps) {
       <CustomerAuthModal
         isOpen={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
+        onNavigateAdmin={onNavigateAdmin}
       />
     </div>
   );
