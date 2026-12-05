@@ -1,6 +1,7 @@
 import { Product } from '../types/smarthome';
 
 export const CSV_HEADERS = [
+  'id',
   'name',
   'brand',
   'sku',
@@ -23,11 +24,22 @@ export const CSV_HEADERS = [
 ] as const;
 
 const CSV_HEADER_ALIASES: Record<string, string[]> = {
+  id: ['id', 'productid', 'pid', 'itemid'],
   name: ['name', 'productname', 'product', 'title', 'itemname'],
-  brand: ['brand', 'manufacturer', 'make'],
+  brand: [
+    'brand',
+    'brandname',
+    'brands',
+    'examplebrands',
+    'examplebrand',
+    'compatiblebrands',
+    'manufacturer',
+    'make',
+    'vendor',
+  ],
   sku: ['sku', 'productcode', 'code', 'itemcode'],
   modelNumber: ['modelnumber', 'model', 'modelno', 'partnumber'],
-  category: ['category', 'productcategory', 'type', 'group'],
+  category: ['category', 'productcategory', 'type', 'group', 'section'],
   price: ['price', 'unitprice', 'mrp', 'cost', 'rate'],
   description: ['description', 'desc', 'details', 'summary'],
   imageUrl: ['imageurl', 'image', 'img', 'photourl'],
@@ -102,6 +114,7 @@ export function exportProductsToCsv(products: Product[]): string {
   const rows = [CSV_HEADERS.join(',')];
   for (const p of products) {
     const line = [
+      p.id,
       p.name,
       p.brand,
       p.sku,
@@ -132,7 +145,7 @@ export function exportProductsToCsv(products: Product[]): string {
 export function downloadSampleCsvTemplate(): void {
   const sampleProducts: Product[] = [
     {
-      id: 'sample_hub',
+      id: 'PRD-001',
       name: 'Aqara Smart Hub M3',
       brand: 'Aqara',
       sku: 'AQ-HUB-M3',
@@ -154,7 +167,7 @@ export function downloadSampleCsvTemplate(): void {
       status: 'active',
     },
     {
-      id: 'sample_switch',
+      id: 'PRD-002',
       name: 'Schneider Wiser 4-Gang Smart Switch',
       brand: 'Schneider Electric',
       sku: 'SE-WISER-4G',
@@ -168,7 +181,7 @@ export function downloadSampleCsvTemplate(): void {
       suitableRooms: ['Living room', 'Bedroom'],
       connectivityType: 'Zigbee',
       isAccessory: false,
-      requiredAccessoryIds: ['AQ-HUB-M3'],
+      requiredAccessoryIds: ['PRD-001'],
       requiredAccessoryNotes: 'Requires Zigbee/Matter hub for app and scene control.',
       installationRequirements: 'Requires neutral wire in wall box.',
       compatibilityLimitations: 'No native Apple Home without Matter bridge.',
@@ -238,6 +251,7 @@ function parseCsvLines(csvText: string): string[][] {
 }
 
 export interface ParsedCsvProduct {
+  id?: string;
   name: string;
   brand: string;
   sku: string;
@@ -274,10 +288,17 @@ export function parseProductsCsv(csvText: string): {
   const colIndexByField = new Map<string, number>();
   rows[0].forEach((rawHeader, idx) => {
     const norm = normalizeCsvHeader(rawHeader);
+    let matched = false;
     for (const [field, aliases] of Object.entries(CSV_HEADER_ALIASES)) {
       if (aliases.includes(norm) && !colIndexByField.has(field)) {
         colIndexByField.set(field, idx);
+        matched = true;
+        break;
       }
+    }
+    // Handle PDF-converted spreadsheets where the 2nd column header is also "Product"
+    if (!matched && norm === 'product' && colIndexByField.has('name') && !colIndexByField.has('brand')) {
+      colIndexByField.set('brand', idx);
     }
   });
 
@@ -304,10 +325,13 @@ export function parseProductsCsv(csvText: string): {
       continue;
     }
 
-    const brand = (get('brand') || 'Generic').slice(0, 80);
+    const rawId = get('id')
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 128);
+    const brand = (get('brand') || 'Unbranded').slice(0, 80);
     const sku = (
       get('sku') ||
-      `CSV-${r + 1}-${name.slice(0, 6).toUpperCase().replace(/[^A-Z0-9]/g, '')}`
+      `SKU-${String(r).padStart(3, '0')}-${name.slice(0, 5).toUpperCase().replace(/[^A-Z0-9]/g, '')}`
     ).slice(0, 64);
     const modelNumber = (get('modelNumber') || sku).slice(0, 80);
     const category = (get('category') || 'Lighting').slice(0, 80);
@@ -333,6 +357,7 @@ export function parseProductsCsv(csvText: string): {
     const statusRaw = get('status').toLowerCase();
 
     products.push({
+      id: rawId || undefined,
       name,
       brand,
       sku,

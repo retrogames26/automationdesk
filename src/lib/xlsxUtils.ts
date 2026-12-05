@@ -56,12 +56,22 @@ function cellToString(cellValue: ExcelJS.CellValue): string {
 }
 
 const HEADER_ALIASES: Record<string, string[]> = {
-  id: ['id', 'productid'],
+  id: ['id', 'productid', 'pid', 'itemid'],
   name: ['name', 'productname', 'product', 'title', 'itemname'],
-  brand: ['brand', 'manufacturer', 'make'],
+  brand: [
+    'brand',
+    'brandname',
+    'brands',
+    'examplebrands',
+    'examplebrand',
+    'compatiblebrands',
+    'manufacturer',
+    'make',
+    'vendor',
+  ],
   sku: ['sku', 'productcode', 'code', 'itemcode'],
   modelNumber: ['modelnumber', 'model', 'modelno', 'partnumber'],
-  category: ['category', 'productcategory', 'type', 'group'],
+  category: ['category', 'productcategory', 'type', 'group', 'section'],
   price: ['price', 'unitprice', 'mrp', 'cost', 'rate'],
   description: ['description', 'desc', 'details', 'summary'],
   imageUrl: ['imageurl', 'image', 'img', 'photourl'],
@@ -117,6 +127,7 @@ export interface XlsxParseResult {
   products: Omit<Product, 'createdAt' | 'updatedAt'>[];
   errors: string[];
   sheetName: string;
+  hasIdColumn: boolean;
 }
 
 export async function parseProductsXlsx(buffer: ArrayBuffer): Promise<XlsxParseResult> {
@@ -129,6 +140,7 @@ export async function parseProductsXlsx(buffer: ArrayBuffer): Promise<XlsxParseR
       products: [],
       errors: ['No worksheet found inside the uploaded XLSX file.'],
       sheetName: '',
+      hasIdColumn: false,
     };
   }
 
@@ -137,10 +149,16 @@ export async function parseProductsXlsx(buffer: ArrayBuffer): Promise<XlsxParseR
 
   headerRow.eachCell((cell, colNumber) => {
     const norm = normalizeHeader(cellToString(cell.value));
+    let matched = false;
     for (const [field, aliases] of Object.entries(HEADER_ALIASES)) {
       if (aliases.includes(norm) && !colIndexByField.has(field)) {
         colIndexByField.set(field, colNumber);
+        matched = true;
+        break;
       }
+    }
+    if (!matched && norm === 'product' && colIndexByField.has('name') && !colIndexByField.has('brand')) {
+      colIndexByField.set('brand', colNumber);
     }
   });
 
@@ -151,6 +169,7 @@ export async function parseProductsXlsx(buffer: ArrayBuffer): Promise<XlsxParseR
         'Missing a "name" or "Product Name" column in row 1 of the spreadsheet.',
       ],
       sheetName: worksheet.name,
+      hasIdColumn: colIndexByField.has('id'),
     };
   }
 
@@ -169,9 +188,9 @@ export async function parseProductsXlsx(buffer: ArrayBuffer): Promise<XlsxParseR
     const rawName = getField('name').slice(0, 140);
     if (!rawName) return; // skip blank rows
 
-    const rawBrand = (getField('brand') || 'Generic').slice(0, 80);
+    const rawBrand = (getField('brand') || 'Unbranded').slice(0, 80);
     const rawSku = (
-      getField('sku') || `XLSX-${rowNumber}-${rawName.slice(0, 6).toUpperCase().replace(/[^A-Z0-9]/g, '')}`
+      getField('sku') || `SKU-${String(rowNumber - 1).padStart(3, '0')}-${rawName.slice(0, 5).toUpperCase().replace(/[^A-Z0-9]/g, '')}`
     ).slice(0, 64);
     const rawModel = (getField('modelNumber') || rawSku).slice(0, 80);
     const rawCategory = (getField('category') || 'Lighting').slice(0, 80);
@@ -188,7 +207,7 @@ export async function parseProductsXlsx(buffer: ArrayBuffer): Promise<XlsxParseR
       .slice(0, 128);
     const id =
       rawId ||
-      `xlsx_${rowNumber}_${rawSku.toLowerCase().replace(/[^a-z0-9_-]/g, '')}`.slice(0, 120);
+      `PRD-${String(rowNumber - 1).padStart(3, '0')}`;
 
     const ecosystems = splitListValue(getField('compatibleEcosystems'), 10);
     const features = splitListValue(getField('supportedFeatures'), 25);
@@ -234,7 +253,7 @@ export async function parseProductsXlsx(buffer: ArrayBuffer): Promise<XlsxParseR
     });
   });
 
-  return { products, errors, sheetName: worksheet.name };
+  return { products, errors, sheetName: worksheet.name, hasIdColumn: colIndexByField.has('id') };
 }
 
 export async function exportProductsToXlsx(

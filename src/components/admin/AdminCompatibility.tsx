@@ -402,7 +402,8 @@ export function AdminCompatibility({
                       <div className="text-xs font-semibold text-slate-900 truncate">
                         {prod.name}
                       </div>
-                      <div className="text-xs text-slate-500 mt-0.5">
+                      <div className="text-xs text-slate-800 mt-0.5">
+                        <span className="font-mono font-medium text-slate-900">{prod.id}</span> ·{' '}
                         {prod.brand} · {prod.connectivityType} ·{' '}
                         {prod.compatibleEcosystems.join(', ')}
                       </div>

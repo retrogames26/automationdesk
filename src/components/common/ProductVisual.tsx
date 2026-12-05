@@ -77,7 +77,7 @@ export function ProductVisual({
       <div className="w-11 h-11 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-700 mb-2">
         <Icon className="w-5 h-5" />
       </div>
-      <span className="text-xs font-medium text-slate-500 max-w-[180px] truncate">{category}</span>
+      <span className="text-xs font-medium text-slate-800 max-w-[180px] truncate">{category}</span>
     </div>
   );
 }

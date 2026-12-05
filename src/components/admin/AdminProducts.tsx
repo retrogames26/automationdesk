@@ -48,6 +48,19 @@ interface AdminProductsProps {
 
 type SortKey = 'name' | 'price_asc' | 'price_desc' | 'stock_asc';
 
+function getNextProductId(usedIds: Set<string>): string {
+  let num = 1;
+  while (num < 100000) {
+    const candidate = `PRD-${String(num).padStart(3, '0')}`;
+    if (!usedIds.has(candidate)) {
+      usedIds.add(candidate);
+      return candidate;
+    }
+    num++;
+  }
+  return generateSafeId('PRD');
+}
+
 export function AdminProducts({
   products,
   categories,
@@ -70,6 +83,7 @@ export function AdminProducts({
   const xlsxInputRef = useRef<HTMLInputElement>(null);
 
   // Form state
+  const [productId, setProductId] = useState('');
   const [name, setName] = useState('');
   const [brand, setBrand] = useState('');
   const [sku, setSku] = useState('');
@@ -105,6 +119,7 @@ export function AdminProducts({
       const statusOk = filterStatus === 'all' || p.status === filterStatus;
       const searchOk =
         !q ||
+        p.id.toLowerCase().includes(q) ||
         p.name.toLowerCase().includes(q) ||
         p.brand.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
@@ -122,6 +137,8 @@ export function AdminProducts({
 
   const openCreate = () => {
     setEditing(null);
+    const usedIds = new Set(products.map((p) => p.id));
+    setProductId(getNextProductId(usedIds));
     setName('');
     setBrand('');
     setSku('');
@@ -147,6 +164,7 @@ export function AdminProducts({
 
   const openEdit = (p: Product) => {
     setEditing(p);
+    setProductId(p.id);
     setName(p.name);
     setBrand(p.brand);
     setSku(p.sku);
@@ -203,7 +221,9 @@ export function AdminProducts({
     setSaving(true);
     setError('');
     try {
-      const id = editing ? editing.id : generateSafeId('prod');
+      const cleanCustomId = productId.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+      const usedIds = new Set(products.map((p) => p.id));
+      const id = editing ? editing.id : cleanCustomId || getNextProductId(usedIds);
       await saveProduct(
         {
           id,
@@ -265,9 +285,10 @@ export function AdminProducts({
         setCsvFeedback(parsed.errors.join(' ') || 'No valid rows found in CSV.');
         return;
       }
+      const usedIds = new Set(products.map((p) => p.id));
       const docs = parsed.products.map((p) => ({
         ...p,
-        id: generateSafeId('prod'),
+        id: p.id || getNextProductId(usedIds),
       }));
       const importedCount = await bulkImportProducts(docs);
       await onRefresh();
@@ -298,7 +319,12 @@ export function AdminProducts({
         setCsvFeedback(parsed.errors.join(' ') || 'No valid rows found in XLSX.');
         return;
       }
-      const importedCount = await bulkImportProducts(parsed.products);
+      const usedIds = new Set(products.map((p) => p.id));
+      const docs = parsed.products.map((p) => ({
+        ...p,
+        id: parsed.hasIdColumn ? p.id : getNextProductId(usedIds),
+      }));
+      const importedCount = await bulkImportProducts(docs);
       await onRefresh();
       setCsvFeedback(
         `Imported ${importedCount} product(s) from XLSX.${
@@ -317,7 +343,7 @@ export function AdminProducts({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold text-slate-900">Product Catalogue</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-800 mt-0.5">
             Manage hardware specifications, pricing, ecosystem compatibility, and required accessories.
           </p>
         </div>
@@ -413,12 +439,13 @@ export function AdminProducts({
               </button>
             </div>
           </div>
-          <p className="text-slate-600">
-            Required column: <span className="font-mono font-semibold text-slate-900">name</span> (or Product Name). All other columns below are optional with automatic defaults if omitted. Separate multi-value cells with <span className="font-mono">|</span>, <span className="font-mono">;</span>, or <span className="font-mono">,</span>.
+          <p className="text-slate-900">
+            Required column: <span className="font-mono font-semibold text-slate-900">name</span> (or Product Name). If <span className="font-mono font-semibold text-slate-900">id</span> is omitted, sequential IDs (<span className="font-mono">PRD-001</span>, <span className="font-mono">PRD-002</span>) are assigned automatically. Brand also accepts <span className="font-mono">Example Brands</span>, <span className="font-mono">Brands</span>, or a second <span className="font-mono">Product</span> column. Separate multi-value cells with <span className="font-mono">|</span>, <span className="font-mono">;</span>, or <span className="font-mono">,</span>.
           </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 font-mono text-[11px] bg-slate-50 border border-slate-200 rounded-lg p-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 font-mono text-[11px] bg-slate-50 border border-slate-200 rounded-lg p-3 text-slate-900">
+            <div><span className="font-semibold text-slate-900">id</span> — Product ID (auto PRD-001)</div>
             <div><span className="font-semibold text-slate-900">name*</span> — Product title</div>
-            <div><span className="font-semibold text-slate-900">brand</span> — e.g. Aqara, Philips Hue</div>
+            <div><span className="font-semibold text-slate-900">brand</span> — Brand / Example Brands</div>
             <div><span className="font-semibold text-slate-900">sku</span> — Unique product code</div>
             <div><span className="font-semibold text-slate-900">modelNumber</span> — Hardware model</div>
             <div><span className="font-semibold text-slate-900">category</span> — Lighting, Security, etc.</div>
@@ -451,20 +478,20 @@ export function AdminProducts({
       {/* Search & Filters Bar */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-700 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, brand, SKU..."
-            className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900"
+            placeholder="Search ID, name, brand, SKU..."
+            className="w-full pl-9 pr-3 py-2 text-xs text-slate-900 placeholder:text-slate-600 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900"
           />
         </div>
 
         <select
           value={filterCategory}
           onChange={(e) => setFilterCategory(e.target.value)}
-          className="px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-slate-900"
+          className="px-3 py-2 text-xs text-slate-900 border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-slate-900"
         >
           <option value="All">All Categories</option>
           {categories.map((c) => (
@@ -477,7 +504,7 @@ export function AdminProducts({
         <select
           value={filterStatus}
           onChange={(e) => setFilterStatus(e.target.value as 'all' | 'active' | 'inactive')}
-          className="px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-slate-900"
+          className="px-3 py-2 text-xs text-slate-900 border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-slate-900"
         >
           <option value="all">All Statuses</option>
           <option value="active">Active Only</option>
@@ -487,7 +514,7 @@ export function AdminProducts({
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as SortKey)}
-          className="px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-slate-900"
+          className="px-3 py-2 text-xs text-slate-900 border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-slate-900"
         >
           <option value="name">Sort: Name (A–Z)</option>
           <option value="price_asc">Sort: Price (Low to High)</option>
@@ -499,26 +526,31 @@ export function AdminProducts({
       {/* Product Table */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         {filteredProducts.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500">
-            No products match your filters. Add a product or import a CSV catalogue.
+          <div className="p-10 text-center text-sm text-slate-800">
+            No products match your filters. Add a product or import a CSV / XLSX catalogue.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500">
+              <thead className="bg-slate-100 border-b border-slate-200 text-xs text-slate-900 font-semibold">
                 <tr>
-                  <th className="py-3 px-4 font-medium">Product</th>
-                  <th className="py-3 px-4 font-medium">Category</th>
-                  <th className="py-3 px-4 font-medium">Connectivity</th>
-                  <th className="py-3 px-4 font-medium text-right">Price</th>
-                  <th className="py-3 px-4 font-medium text-right">Stock</th>
-                  <th className="py-3 px-4 font-medium">Status</th>
-                  <th className="py-3 px-4 font-medium text-right">Actions</th>
+                  <th className="py-3 px-4 font-semibold">Product ID</th>
+                  <th className="py-3 px-4 font-semibold">Product</th>
+                  <th className="py-3 px-4 font-semibold">Brand Name</th>
+                  <th className="py-3 px-4 font-semibold">Category</th>
+                  <th className="py-3 px-4 font-semibold">Connectivity</th>
+                  <th className="py-3 px-4 font-semibold text-right">Price</th>
+                  <th className="py-3 px-4 font-semibold text-right">Stock</th>
+                  <th className="py-3 px-4 font-semibold">Status</th>
+                  <th className="py-3 px-4 font-semibold text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {filteredProducts.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50/70">
+                    <td className="py-3 px-4 font-mono text-xs font-semibold text-slate-900 whitespace-nowrap">
+                      {p.id}
+                    </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
                         <ProductVisual
@@ -528,32 +560,35 @@ export function AdminProducts({
                           className="w-11 h-11 rounded-lg shrink-0"
                         />
                         <div className="min-w-0">
-                          <div className="font-medium text-slate-900 truncate max-w-xs">
+                          <div className="font-semibold text-slate-900 truncate max-w-xs">
                             {p.name}
                           </div>
-                          <div className="text-xs text-slate-500">
-                            {p.brand} · {p.sku}
+                          <div className="text-xs text-slate-800">
+                            SKU: {p.sku}
                             {p.isAccessory ? ' · Accessory/Hub' : ''}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-xs text-slate-700">{p.category}</td>
-                    <td className="py-3 px-4 text-xs text-slate-600">{p.connectivityType}</td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900">
+                    <td className="py-3 px-4 text-xs font-medium text-slate-900">
+                      {p.brand}
+                    </td>
+                    <td className="py-3 px-4 text-xs font-medium text-slate-900">{p.category}</td>
+                    <td className="py-3 px-4 text-xs text-slate-900">{p.connectivityType}</td>
+                    <td className="py-3 px-4 text-right font-mono tabular-nums font-medium text-slate-900">
                       {formatCurrency(p.price, settings.currencySymbol)}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-slate-700">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-xs font-medium text-slate-900">
                       {p.stockQuantity}
                     </td>
-                    <td className="py-3 px-4 text-xs font-medium text-slate-800">
+                    <td className="py-3 px-4 text-xs font-semibold text-slate-900">
                       {p.status === 'active' ? 'Active' : 'Inactive'}
                     </td>
                     <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => openEdit(p)}
-                        className="p-1.5 text-slate-500 hover:text-slate-900 rounded-md"
+                        className="p-1.5 text-slate-900 hover:bg-slate-100 rounded-md"
                         aria-label={`Edit ${p.name}`}
                       >
                         <Pencil className="w-4 h-4" />
@@ -561,7 +596,7 @@ export function AdminProducts({
                       <button
                         type="button"
                         onClick={() => void handleDelete(p.id)}
-                        className="p-1.5 text-slate-500 hover:text-red-700 rounded-md"
+                        className="p-1.5 text-slate-900 hover:text-red-700 hover:bg-red-50 rounded-md"
                         aria-label={`Delete ${p.name}`}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -597,10 +632,24 @@ export function AdminProducts({
               </div>
             )}
 
-            <form onSubmit={handleSave} className="space-y-5">
+            <form onSubmit={handleSave} className="space-y-5 text-slate-900">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-900 mb-1">
+                    Product ID *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    disabled={Boolean(editing)}
+                    value={productId}
+                    onChange={(e) => setProductId(e.target.value)}
+                    placeholder="PRD-001"
+                    className="w-full px-3 py-2 text-sm font-mono text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900 disabled:bg-slate-100 disabled:text-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-900 mb-1">
                     Product Name *
                   </label>
                   <input
@@ -608,33 +657,33 @@ export function AdminProducts({
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900"
+                    className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Brand *
+                  <label className="block text-xs font-medium text-slate-900 mb-1">
+                    Brand Name *
                   </label>
                   <input
                     type="text"
                     required
                     value={brand}
                     onChange={(e) => setBrand(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900"
+                    className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">SKU *</label>
+                  <label className="block text-xs font-medium text-slate-900 mb-1">SKU *</label>
                   <input
                     type="text"
                     required
                     value={sku}
                     onChange={(e) => setSku(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900"
+                    className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-900 mb-1">
                     Model Number *
                   </label>
                   <input
@@ -642,17 +691,17 @@ export function AdminProducts({
                     required
                     value={modelNumber}
                     onChange={(e) => setModelNumber(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900"
+                    className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-900 mb-1">
                     Category *
                   </label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-slate-900"
+                    className="w-full px-3 py-2 text-sm text-slate-900 border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-slate-900"
                   >
                     {(categories.length > 0
                       ? categories.map((c) => c.name)
@@ -665,7 +714,7 @@ export function AdminProducts({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-900 mb-1">
                     Unit Price ({settings.currencyCode}) *
                   </label>
                   <input
@@ -674,17 +723,17 @@ export function AdminProducts({
                     min={0}
                     value={price}
                     onChange={(e) => setPrice(Number(e.target.value) || 0)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:border-slate-900"
+                    className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:border-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-900 mb-1">
                     Connectivity Type *
                   </label>
                   <select
                     value={connectivityType}
                     onChange={(e) => setConnectivityType(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-slate-900"
+                    className="w-full px-3 py-2 text-sm text-slate-900 border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-slate-900"
                   >
                     {CONNECTIVITY_TYPES.map((ct) => (
                       <option key={ct} value={ct}>
@@ -695,7 +744,7 @@ export function AdminProducts({
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-900 mb-1">
                       Stock Qty
                     </label>
                     <input
@@ -703,17 +752,17 @@ export function AdminProducts({
                       min={0}
                       value={stockQuantity}
                       onChange={(e) => setStockQuantity(Number(e.target.value) || 0)}
-                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:border-slate-900"
+                      className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg tabular-nums focus:outline-none focus:border-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-900 mb-1">
                       Status
                     </label>
                     <select
                       value={status}
                       onChange={(e) => setStatus(e.target.value as 'active' | 'inactive')}
-                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-slate-900"
+                      className="w-full px-3 py-2 text-sm text-slate-900 border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-slate-900"
                     >
                       <option value="active">Active</option>
                       <option value="inactive">Inactive</option>
@@ -723,14 +772,14 @@ export function AdminProducts({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-900 mb-1">
                   Description
                 </label>
                 <textarea
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900"
+                  className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900"
                 />
               </div>
 
