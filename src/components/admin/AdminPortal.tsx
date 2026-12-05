@@ -4,6 +4,7 @@ import {
   Download,
   FileText,
   FolderTree,
+  GitCompare,
   Inbox,
   LayoutDashboard,
   LogOut,
@@ -36,6 +37,7 @@ import {
   UserProfile,
 } from '../../types/smarthome';
 import { AdminCategories } from './AdminCategories';
+import { AdminCompatibility } from './AdminCompatibility';
 import { AdminEnquiries } from './AdminEnquiries';
 import { AdminLoginPage } from './AdminLoginPage';
 import { AdminProducts } from './AdminProducts';
@@ -46,6 +48,7 @@ type AdminSection =
   | 'enquiries'
   | 'quotations'
   | 'products'
+  | 'compatibility'
   | 'categories'
   | 'customers'
   | 'settings';
@@ -137,6 +140,7 @@ export function AdminPortal({ onBackToCustomer }: AdminPortalProps) {
     { id: 'enquiries', label: 'Enquiries', icon: Inbox },
     { id: 'quotations', label: 'Quotations', icon: FileText },
     { id: 'products', label: 'Products', icon: Package },
+    { id: 'compatibility', label: 'Compatibility', icon: GitCompare },
     { id: 'categories', label: 'Categories', icon: FolderTree },
     { id: 'customers', label: 'Customers', icon: Users },
     { id: 'settings', label: 'Settings', icon: Settings },
@@ -492,6 +496,14 @@ export function AdminPortal({ onBackToCustomer }: AdminPortalProps) {
                   categories={categories}
                   settings={settings}
                   onRefresh={loadAdminData}
+                />
+              )}
+
+              {section === 'compatibility' && (
+                <AdminCompatibility
+                  catalogueProducts={products}
+                  settings={settings}
+                  onRefreshCatalogue={loadAdminData}
                 />
               )}
 

@@ -22,7 +22,8 @@ SmartHome Desk is a production-ready smart home automation product recommendatio
 
 ### Administrator Portal (`/admin`)
 - **Strict Admin Authentication**: Username/Email + Password login only (no Google Sign-In on the Admin Portal). Access is enforced both by Firestore Security Rules (`admins/{uid}`) and client session verification.
-- **Catalogue Management**: Full product CRUD, Firebase Storage image uploads, compatibility & accessory dependency mapping, search/filter/sort, CSV import & export, and 1-click seeding of the initial 10-category business database.
+- **Catalogue Management**: Full product CRUD, Firebase Storage image uploads, compatibility & accessory dependency mapping, search/filter/sort, Excel (`.xlsx`) & CSV bulk import/export, and 1-click seeding of the initial 10-category business database.
+- **Product Compatibility Checker (`.xlsx`)**: Upload any `.xlsx` product workbook (or test against your Firestore catalogue) to run cross-product ecosystem conflict checks, hub/bridge dependency resolution, pairwise compatibility analysis, and customer requirement simulation—with 1-click import to Firestore.
 - **Enquiry & Quotation Management**: 8-stage workflow (`New` → `Under Review` → `Products Matched` → `Quotation Prepared` → `Quotation Sent` → `Approved` / `Rejected` / `Completed`), editable quotation builder, and PDF generation.
 - **Operations Dashboard**: Live metrics for total products, total customers, new enquiries, pending/approved/rejected counts, and pipeline value.
 

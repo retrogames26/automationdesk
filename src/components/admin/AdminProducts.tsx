@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Download,
+  FileSpreadsheet,
   Pencil,
   Plus,
   Search,
@@ -17,6 +18,7 @@ import {
   saveProduct,
   uploadProductImage,
 } from '../../lib/firestoreService';
+import { exportProductsToXlsx, parseProductsXlsx } from '../../lib/xlsxUtils';
 import {
   AUTOMATION_REQUIREMENTS,
   Category,
@@ -55,6 +57,7 @@ export function AdminProducts({
   const [error, setError] = useState('');
   const [csvFeedback, setCsvFeedback] = useState('');
   const csvInputRef = useRef<HTMLInputElement>(null);
+  const xlsxInputRef = useRef<HTMLInputElement>(null);
 
   // Form state
   const [name, setName] = useState('');
@@ -270,6 +273,35 @@ export function AdminProducts({
     }
   };
 
+  const handleExportXlsx = async () => {
+    await exportProductsToXlsx(products);
+  };
+
+  const handleImportXlsx = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCsvFeedback('');
+    try {
+      const buffer = await file.arrayBuffer();
+      const parsed = await parseProductsXlsx(buffer);
+      if (parsed.products.length === 0) {
+        setCsvFeedback(parsed.errors.join(' ') || 'No valid rows found in XLSX.');
+        return;
+      }
+      const importedCount = await bulkImportProducts(parsed.products);
+      await onRefresh();
+      setCsvFeedback(
+        `Imported ${importedCount} product(s) from XLSX.${
+          parsed.errors.length > 0 ? ` Skipped ${parsed.errors.length} invalid row(s).` : ''
+        }`
+      );
+    } catch (err) {
+      setCsvFeedback(err instanceof Error ? err.message : 'XLSX import failed.');
+    } finally {
+      if (xlsxInputRef.current) xlsxInputRef.current.value = '';
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -280,7 +312,30 @@ export function AdminProducts({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={xlsxInputRef}
+            type="file"
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            onChange={handleImportXlsx}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => xlsxInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-200 bg-white text-slate-700 text-xs font-medium rounded-lg hover:bg-slate-50"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            Import XLSX
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleExportXlsx()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-200 bg-white text-slate-700 text-xs font-medium rounded-lg hover:bg-slate-50"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export XLSX
+          </button>
           <input
             ref={csvInputRef}
             type="file"
@@ -291,7 +346,7 @@ export function AdminProducts({
           <button
             type="button"
             onClick={() => csvInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 bg-white text-slate-700 text-xs font-medium rounded-lg hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-200 bg-white text-slate-700 text-xs font-medium rounded-lg hover:bg-slate-50"
           >
             <Upload className="w-3.5 h-3.5" />
             Import CSV
@@ -299,7 +354,7 @@ export function AdminProducts({
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 bg-white text-slate-700 text-xs font-medium rounded-lg hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-200 bg-white text-slate-700 text-xs font-medium rounded-lg hover:bg-slate-50"
           >
             <Download className="w-3.5 h-3.5" />
             Export CSV

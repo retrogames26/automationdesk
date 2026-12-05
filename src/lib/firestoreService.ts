@@ -217,17 +217,46 @@ export async function bulkImportProducts(
 ): Promise<number> {
   const path = 'products';
   try {
+    const existingSnap = await getDocs(query(collection(db, path), limit(500)));
+    const existingIds = new Set(existingSnap.docs.map((d) => d.id));
+
     let count = 0;
     const chunkSize = 200;
     for (let i = 0; i < products.length; i += chunkSize) {
       const batch = writeBatch(db);
       const chunk = products.slice(i, i + chunkSize);
       for (const prod of chunk) {
-        batch.set(doc(db, 'products', prod.id), {
-          ...prod,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        const docRef = doc(db, 'products', prod.id);
+        if (existingIds.has(prod.id)) {
+          batch.update(docRef, {
+            name: prod.name,
+            brand: prod.brand,
+            sku: prod.sku,
+            modelNumber: prod.modelNumber,
+            category: prod.category,
+            description: prod.description,
+            imageUrl: prod.imageUrl,
+            price: prod.price,
+            compatibleEcosystems: prod.compatibleEcosystems,
+            supportedFeatures: prod.supportedFeatures,
+            suitableRooms: prod.suitableRooms,
+            connectivityType: prod.connectivityType,
+            isAccessory: prod.isAccessory,
+            requiredAccessoryIds: prod.requiredAccessoryIds,
+            requiredAccessoryNotes: prod.requiredAccessoryNotes,
+            installationRequirements: prod.installationRequirements,
+            compatibilityLimitations: prod.compatibilityLimitations,
+            stockQuantity: prod.stockQuantity,
+            status: prod.status,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          batch.set(docRef, {
+            ...prod,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
         count++;
       }
       await batch.commit();
