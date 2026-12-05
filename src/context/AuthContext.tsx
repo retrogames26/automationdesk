@@ -3,6 +3,7 @@ import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
   onAuthStateChanged,
+  sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -222,18 +223,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const cleanInput = usernameOrEmail.trim();
     const resolvedEmail = cleanInput.includes('@')
       ? cleanInput
+      : cleanInput.toLowerCase() === 'eshaan'
+      ? BOOTSTRAP_OWNER_EMAIL
       : `${cleanInput}@${ADMIN_EMAIL_DOMAIN}`;
 
     const cred = await signInWithEmailAndPassword(auth, resolvedEmail, password);
     const adminSnap = await getDoc(doc(db, 'admins', cred.user.uid));
-    const isVerifiedBootstrap =
-      cred.user.email === BOOTSTRAP_OWNER_EMAIL && cred.user.emailVerified;
+    const isBootstrapEmail = cred.user.email === BOOTSTRAP_OWNER_EMAIL;
+    const isVerifiedBootstrap = isBootstrapEmail && cred.user.emailVerified;
+
+    if (!adminSnap.exists() && isBootstrapEmail && !cred.user.emailVerified) {
+      try {
+        await sendEmailVerification(cred.user);
+      } catch {
+        // Ignore rate-limit errors if verification email was already sent
+      }
+      await signOut(auth);
+      throw new Error(
+        `Verification email sent to ${BOOTSTRAP_OWNER_EMAIL}. Please click the verification link in your inbox, then sign in again.`
+      );
+    }
 
     if (!adminSnap.exists() && !isVerifiedBootstrap) {
       await signOut(auth);
       throw new Error(
         'Access denied. This account is not registered as an active SmartHome Desk administrator.'
       );
+    }
+
+    if (!adminSnap.exists() && isVerifiedBootstrap) {
+      try {
+        await setDoc(doc(db, 'admins', cred.user.uid), {
+          uid: cred.user.uid,
+          username: 'eshaan',
+          email: cred.user.email || BOOTSTRAP_OWNER_EMAIL,
+          displayName: cred.user.displayName || 'Eshaan',
+          role: 'super_admin',
+          active: true,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `admins/${cred.user.uid}`);
+      }
     }
 
     if (adminSnap.exists() && !(adminSnap.data() as AdminUser).active) {
