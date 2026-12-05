@@ -77,7 +77,7 @@ export function AdminLoginPage({ onBackToCustomer }: AdminLoginPageProps) {
                 required
                 value={usernameOrEmail}
                 onChange={(e) => setUsernameOrEmail(e.target.value)}
-                placeholder="eshaan or eshaan.automotivemail@gmail.com"
+                placeholder="Enter administrator username or email"
                 className="w-full pl-9 pr-3 py-2.5 text-sm bg-slate-950 border border-slate-800 text-white rounded-lg focus:outline-none focus:border-slate-500"
               />
             </div>

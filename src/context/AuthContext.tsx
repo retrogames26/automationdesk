@@ -1,11 +1,13 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
+  getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
   sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
   User,
@@ -42,6 +44,53 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+function getAuthErrorCode(err: unknown): string {
+  if (typeof err === 'object' && err !== null && 'code' in err && typeof err.code === 'string') {
+    return err.code;
+  }
+  if (err instanceof Error) {
+    const match = err.message.match(/auth\/[a-z0-9-]+/i);
+    if (match) return match[0].toLowerCase();
+  }
+  return '';
+}
+
+function formatGoogleAuthError(err: unknown): Error {
+  const code = getAuthErrorCode(err);
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return new Error(
+        `Google Sign-In is blocked for "${host}". Add "${host}" under Firebase Console -> Authentication -> Settings -> Authorized domains.`
+      );
+    case 'auth/operation-not-allowed':
+      return new Error(
+        'Google Sign-In is disabled in Firebase. Enable Google under Firebase Console -> Authentication -> Sign-in method (and set a support email).'
+      );
+    case 'auth/popup-blocked':
+      return new Error(
+        `The Google Sign-In popup was blocked by your browser. Please allow popups for "${host}" or open the app in a full browser tab and try again.`
+      );
+    case 'auth/popup-closed-by-user':
+      return new Error('Google Sign-In popup was closed before sign-in completed.');
+    case 'auth/cancelled-popup-request':
+      return new Error('Another sign-in popup was already open. Please click Continue with Google once.');
+    case 'auth/account-exists-with-different-credential':
+      return new Error(
+        'An account with this email already exists using Email & Password. Please sign in with your password instead.'
+      );
+    case 'auth/network-request-failed':
+      return new Error('Network error while connecting to Google Sign-In. Check your internet connection and try again.');
+    case 'auth/internal-error':
+      return new Error(
+        'Firebase returned an internal error during Google Sign-In. Verify your Google provider & Support Email in Firebase Console -> Authentication -> Sign-in method.'
+      );
+    default:
+      return err instanceof Error ? err : new Error('Google Sign-In failed.');
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
@@ -108,7 +157,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const ensureCustomerProfile = async (firebaseUser: User) => {
+    const profileRef = doc(db, 'users', firebaseUser.uid);
+    let exists = false;
+    try {
+      const snap = await getDoc(profileRef);
+      exists = snap.exists();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, `users/${firebaseUser.uid}`);
+    }
+    if (!exists) {
+      const fallbackName =
+        firebaseUser.displayName?.trim() ||
+        firebaseUser.email?.split('@')[0] ||
+        'Customer';
+      const safeEmail = (
+        firebaseUser.email?.trim() || `${firebaseUser.uid}@google.user`
+      ).slice(0, 150);
+      const profile: UserProfile = {
+        uid: firebaseUser.uid,
+        name: fallbackName.slice(0, 100),
+        email: safeEmail,
+        phone: (firebaseUser.phoneNumber || '').slice(0, 30),
+        role: 'customer',
+      };
+      try {
+        await setDoc(profileRef, {
+          ...profile,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        setUserProfile(profile);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `users/${firebaseUser.uid}`);
+      }
+    }
+  };
+
   useEffect(() => {
+    void (async () => {
+      try {
+        const redirectResult = await getRedirectResult(auth);
+        if (redirectResult?.user) {
+          await ensureCustomerProfile(redirectResult.user);
+        }
+      } catch (error) {
+        console.error('Google redirect sign-in check failed:', error);
+      }
+    })();
+
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
       await loadProfiles(firebaseUser);
@@ -153,51 +250,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loginCustomer = async (email: string, password: string) => {
     const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-    const snap = await getDoc(doc(db, 'users', cred.user.uid));
-    if (!snap.exists() && cred.user.email) {
-      const profile: UserProfile = {
-        uid: cred.user.uid,
-        name: cred.user.displayName || cred.user.email.split('@')[0],
-        email: cred.user.email,
-        phone: '',
-        role: 'customer',
-      };
-      try {
-        await setDoc(doc(db, 'users', cred.user.uid), {
-          ...profile,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, `users/${cred.user.uid}`);
-      }
-    }
+    await ensureCustomerProfile(cred.user);
     await loadProfiles(cred.user);
   };
 
   const loginCustomerWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-    const cred = await signInWithPopup(auth, provider);
-    const snap = await getDoc(doc(db, 'users', cred.user.uid));
-    if (!snap.exists()) {
-      const profile: UserProfile = {
-        uid: cred.user.uid,
-        name: (cred.user.displayName || 'Customer').slice(0, 100),
-        email: (cred.user.email || '').slice(0, 150),
-        phone: (cred.user.phoneNumber || '').slice(0, 30),
-        role: 'customer',
-      };
-      try {
-        await setDoc(doc(db, 'users', cred.user.uid), {
-          ...profile,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, `users/${cred.user.uid}`);
+    provider.addScope('email');
+    provider.addScope('profile');
+    provider.setCustomParameters({ prompt: 'select_account' });
+
+    let signedInUser: User | null = null;
+    try {
+      const cred = await signInWithPopup(auth, provider);
+      signedInUser = cred.user;
+    } catch (err) {
+      const code = getAuthErrorCode(err);
+      const isTopWindow = typeof window !== 'undefined' && window.self === window.top;
+      if (
+        isTopWindow &&
+        (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment')
+      ) {
+        await signInWithRedirect(auth, provider);
+        return;
       }
+      throw formatGoogleAuthError(err);
     }
-    await loadProfiles(cred.user);
+
+    if (signedInUser) {
+      await ensureCustomerProfile(signedInUser);
+      await loadProfiles(signedInUser);
+    }
   };
 
   const updateCustomerProfile = async ({ name, phone }: { name: string; phone: string }) => {

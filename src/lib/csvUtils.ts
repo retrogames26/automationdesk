@@ -1,6 +1,6 @@
 import { Product } from '../types/smarthome';
 
-const CSV_HEADERS = [
+export const CSV_HEADERS = [
   'name',
   'brand',
   'sku',
@@ -21,6 +21,71 @@ const CSV_HEADERS = [
   'stockQuantity',
   'status',
 ] as const;
+
+const CSV_HEADER_ALIASES: Record<string, string[]> = {
+  name: ['name', 'productname', 'product', 'title', 'itemname'],
+  brand: ['brand', 'manufacturer', 'make'],
+  sku: ['sku', 'productcode', 'code', 'itemcode'],
+  modelNumber: ['modelnumber', 'model', 'modelno', 'partnumber'],
+  category: ['category', 'productcategory', 'type', 'group'],
+  price: ['price', 'unitprice', 'mrp', 'cost', 'rate'],
+  description: ['description', 'desc', 'details', 'summary'],
+  imageUrl: ['imageurl', 'image', 'img', 'photourl'],
+  compatibleEcosystems: [
+    'compatibleecosystems',
+    'ecosystems',
+    'ecosystem',
+    'compatibility',
+    'platform',
+    'platforms',
+  ],
+  supportedFeatures: [
+    'supportedfeatures',
+    'features',
+    'automationfeatures',
+    'capabilities',
+    'automation',
+  ],
+  suitableRooms: ['suitablerooms', 'rooms', 'room', 'locations'],
+  connectivityType: [
+    'connectivitytype',
+    'connectivity',
+    'protocol',
+    'wirelessprotocol',
+    'network',
+  ],
+  isAccessory: ['isaccessory', 'accessory', 'ishub', 'hub'],
+  requiredAccessoryIds: [
+    'requiredaccessoryids',
+    'requiredaccessories',
+    'accessories',
+    'requiredhub',
+    'dependencies',
+  ],
+  requiredAccessoryNotes: ['requiredaccessorynotes', 'accessorynotes', 'hubnotes'],
+  installationRequirements: [
+    'installationrequirements',
+    'installation',
+    'wiring',
+    'installnotes',
+  ],
+  compatibilityLimitations: [
+    'compatibilitylimitations',
+    'limitations',
+    'constraints',
+    'restrictions',
+  ],
+  stockQuantity: ['stockquantity', 'stock', 'qty', 'quantity', 'inventory'],
+  status: ['status', 'active'],
+};
+
+function normalizeCsvHeader(h: string): string {
+  return h
+    .replace(/^\uFEFF/, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
 
 function sanitizeCsvCell(value: unknown): string {
   let str = String(value ?? '');
@@ -64,15 +129,74 @@ export function exportProductsToCsv(products: Product[]): string {
   return rows.join('\n');
 }
 
+export function downloadSampleCsvTemplate(): void {
+  const sampleProducts: Product[] = [
+    {
+      id: 'sample_hub',
+      name: 'Aqara Smart Hub M3',
+      brand: 'Aqara',
+      sku: 'AQ-HUB-M3',
+      modelNumber: 'HM-G01D',
+      category: 'Networking',
+      price: 12990,
+      description: 'Central Matter & Zigbee 3.0 controller for local scenes.',
+      imageUrl: '',
+      compatibleEcosystems: ['Amazon Alexa', 'Google Home', 'Apple Home', 'Matter'],
+      supportedFeatures: ['Centralised home automation', 'Voice control'],
+      suitableRooms: ['Entire home'],
+      connectivityType: 'Matter over Thread',
+      isAccessory: true,
+      requiredAccessoryIds: [],
+      requiredAccessoryNotes: '',
+      installationRequirements: 'Requires Ethernet or Wi-Fi connection.',
+      compatibilityLimitations: 'IR requires line-of-sight.',
+      stockQuantity: 20,
+      status: 'active',
+    },
+    {
+      id: 'sample_switch',
+      name: 'Schneider Wiser 4-Gang Smart Switch',
+      brand: 'Schneider Electric',
+      sku: 'SE-WISER-4G',
+      modelNumber: 'E8334W_WE',
+      category: 'Lighting',
+      price: 6850,
+      description: '4-gang capacitive glass smart wall switch.',
+      imageUrl: '',
+      compatibleEcosystems: ['Amazon Alexa', 'Google Home', 'Matter'],
+      supportedFeatures: ['Smart switches', 'Smart lighting'],
+      suitableRooms: ['Living room', 'Bedroom'],
+      connectivityType: 'Zigbee',
+      isAccessory: false,
+      requiredAccessoryIds: ['AQ-HUB-M3'],
+      requiredAccessoryNotes: 'Requires Zigbee/Matter hub for app and scene control.',
+      installationRequirements: 'Requires neutral wire in wall box.',
+      compatibilityLimitations: 'No native Apple Home without Matter bridge.',
+      stockQuantity: 35,
+      status: 'active',
+    },
+  ];
+
+  const csv = exportProductsToCsv(sampleProducts);
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'smarthome-desk-csv-template.csv';
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 function parseCsvLines(csvText: string): string[][] {
+  const cleanText = csvText.replace(/^\uFEFF/, '');
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
   let inQuotes = false;
 
-  for (let i = 0; i < csvText.length; i++) {
-    const char = csvText[i];
-    const nextChar = csvText[i + 1];
+  for (let i = 0; i < cleanText.length; i++) {
+    const char = cleanText[i];
+    const nextChar = cleanText[i + 1];
 
     if (inQuotes) {
       if (char === '"' && nextChar === '"') {
@@ -141,17 +265,27 @@ export function parseProductsCsv(csvText: string): {
 } {
   const rows = parseCsvLines(csvText);
   if (rows.length < 2) {
-    return { products: [], errors: ['CSV must contain a header row and at least one product row.'] };
+    return {
+      products: [],
+      errors: ['CSV must contain a header row and at least one product row.'],
+    };
   }
 
-  const header = rows[0].map((h) => h.trim());
-  const indexOf = (col: string) => header.indexOf(col);
-
-  const requiredCols = ['name', 'brand', 'sku', 'modelNumber', 'category', 'price'];
-  for (const col of requiredCols) {
-    if (indexOf(col) === -1) {
-      return { products: [], errors: [`Missing required CSV column: ${col}`] };
+  const colIndexByField = new Map<string, number>();
+  rows[0].forEach((rawHeader, idx) => {
+    const norm = normalizeCsvHeader(rawHeader);
+    for (const [field, aliases] of Object.entries(CSV_HEADER_ALIASES)) {
+      if (aliases.includes(norm) && !colIndexByField.has(field)) {
+        colIndexByField.set(field, idx);
+      }
     }
+  });
+
+  if (!colIndexByField.has('name')) {
+    return {
+      products: [],
+      errors: ['Missing required CSV column: name (or "Product Name").'],
+    };
   }
 
   const products: ParsedCsvProduct[] = [];
@@ -159,50 +293,65 @@ export function parseProductsCsv(csvText: string): {
 
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r];
-    const get = (col: string) => {
-      const idx = indexOf(col);
-      return idx >= 0 && idx < row.length ? row[idx] : '';
+    const get = (field: string): string => {
+      const idx = colIndexByField.get(field);
+      return idx !== undefined && idx >= 0 && idx < row.length ? row[idx].trim() : '';
     };
 
     const name = get('name').slice(0, 140);
-    const brand = get('brand').slice(0, 80);
-    const sku = get('sku').slice(0, 64);
-    const modelNumber = get('modelNumber').slice(0, 80);
-    const category = get('category').slice(0, 80);
-    const price = Number(get('price'));
-
-    if (!name || !brand || !sku || !category || Number.isNaN(price) || price < 0) {
-      errors.push(`Row ${r + 1}: invalid name, brand, sku, category, or price.`);
+    if (!name) {
+      errors.push(`Row ${r + 1}: missing product name.`);
       continue;
     }
 
-    const splitPipe = (val: string, max: number) =>
+    const brand = (get('brand') || 'Generic').slice(0, 80);
+    const sku = (
+      get('sku') ||
+      `CSV-${r + 1}-${name.slice(0, 6).toUpperCase().replace(/[^A-Z0-9]/g, '')}`
+    ).slice(0, 64);
+    const modelNumber = (get('modelNumber') || sku).slice(0, 80);
+    const category = (get('category') || 'Lighting').slice(0, 80);
+    const rawPriceStr = get('price').replace(/[^0-9.]/g, '');
+    const price = rawPriceStr ? Number(rawPriceStr) : 0;
+
+    if (Number.isNaN(price) || price < 0) {
+      errors.push(`Row ${r + 1} (${name}): invalid price value.`);
+      continue;
+    }
+
+    const splitList = (val: string, max: number) =>
       val
-        .split('|')
+        .split(/[|;,]/)
         .map((s) => s.trim())
         .filter(Boolean)
         .slice(0, max);
+
+    const ecosystems = splitList(get('compatibleEcosystems'), 10);
+    const rooms = splitList(get('suitableRooms'), 15);
+    const isAccRaw = get('isAccessory').toLowerCase();
+    const stockStr = get('stockQuantity').replace(/[^0-9]/g, '');
+    const statusRaw = get('status').toLowerCase();
 
     products.push({
       name,
       brand,
       sku,
-      modelNumber: modelNumber || sku,
+      modelNumber,
       category,
       price,
       description: get('description').slice(0, 2000),
       imageUrl: get('imageUrl').slice(0, 1000),
-      compatibleEcosystems: splitPipe(get('compatibleEcosystems'), 10),
-      supportedFeatures: splitPipe(get('supportedFeatures'), 25),
-      suitableRooms: splitPipe(get('suitableRooms'), 15),
+      compatibleEcosystems: ecosystems.length > 0 ? ecosystems : ['Proprietary / Local'],
+      supportedFeatures: splitList(get('supportedFeatures'), 25),
+      suitableRooms: rooms.length > 0 ? rooms : ['Entire home'],
       connectivityType: get('connectivityType').slice(0, 60) || 'Wi-Fi',
-      isAccessory: get('isAccessory').toLowerCase() === 'true',
-      requiredAccessoryIds: splitPipe(get('requiredAccessoryIds'), 10),
+      isAccessory: isAccRaw === 'true' || isAccRaw === 'yes' || isAccRaw === '1',
+      requiredAccessoryIds: splitList(get('requiredAccessoryIds'), 10),
       requiredAccessoryNotes: get('requiredAccessoryNotes').slice(0, 500),
       installationRequirements: get('installationRequirements').slice(0, 500),
       compatibilityLimitations: get('compatibilityLimitations').slice(0, 500),
-      stockQuantity: Math.max(0, Math.floor(Number(get('stockQuantity')) || 0)),
-      status: get('status') === 'inactive' ? 'inactive' : 'active',
+      stockQuantity: stockStr ? Math.max(0, parseInt(stockStr, 10)) : 10,
+      status: statusRaw === 'inactive' || statusRaw === 'false' || statusRaw === 'no' ? 'inactive' : 'active',
     });
   }
 

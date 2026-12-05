@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   Download,
   FileSpreadsheet,
+  Info,
   Pencil,
   Plus,
   Search,
@@ -9,7 +10,11 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { exportProductsToCsv, parseProductsCsv } from '../../lib/csvUtils';
+import {
+  downloadSampleCsvTemplate,
+  exportProductsToCsv,
+  parseProductsCsv,
+} from '../../lib/csvUtils';
 import {
   bulkImportProducts,
   deleteProduct,
@@ -18,7 +23,11 @@ import {
   saveProduct,
   uploadProductImage,
 } from '../../lib/firestoreService';
-import { exportProductsToXlsx, parseProductsXlsx } from '../../lib/xlsxUtils';
+import {
+  downloadSampleXlsxTemplate,
+  exportProductsToXlsx,
+  parseProductsXlsx,
+} from '../../lib/xlsxUtils';
 import {
   AUTOMATION_REQUIREMENTS,
   Category,
@@ -56,6 +65,7 @@ export function AdminProducts({
   const [uploadingImg, setUploadingImg] = useState(false);
   const [error, setError] = useState('');
   const [csvFeedback, setCsvFeedback] = useState('');
+  const [showColumnGuide, setShowColumnGuide] = useState(false);
   const csvInputRef = useRef<HTMLInputElement>(null);
   const xlsxInputRef = useRef<HTMLInputElement>(null);
 
@@ -361,6 +371,14 @@ export function AdminProducts({
           </button>
           <button
             type="button"
+            onClick={() => setShowColumnGuide((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-200 bg-white text-slate-700 text-xs font-medium rounded-lg hover:bg-slate-50"
+          >
+            <Info className="w-3.5 h-3.5" />
+            Format Guide
+          </button>
+          <button
+            type="button"
             onClick={openCreate}
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 text-white text-xs font-medium rounded-lg hover:bg-slate-800"
           >
@@ -369,6 +387,57 @@ export function AdminProducts({
           </button>
         </div>
       </div>
+
+      {showColumnGuide && (
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3 text-xs text-slate-700">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="font-semibold text-slate-900">
+              CSV &amp; XLSX Import Columns Reference
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={downloadSampleCsvTemplate}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-slate-200 rounded-md hover:bg-slate-50 font-medium text-slate-800"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Sample CSV Template
+              </button>
+              <button
+                type="button"
+                onClick={() => void downloadSampleXlsxTemplate()}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-slate-200 rounded-md hover:bg-slate-50 font-medium text-slate-800"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Sample XLSX Template
+              </button>
+            </div>
+          </div>
+          <p className="text-slate-600">
+            Required column: <span className="font-mono font-semibold text-slate-900">name</span> (or Product Name). All other columns below are optional with automatic defaults if omitted. Separate multi-value cells with <span className="font-mono">|</span>, <span className="font-mono">;</span>, or <span className="font-mono">,</span>.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 font-mono text-[11px] bg-slate-50 border border-slate-200 rounded-lg p-3">
+            <div><span className="font-semibold text-slate-900">name*</span> — Product title</div>
+            <div><span className="font-semibold text-slate-900">brand</span> — e.g. Aqara, Philips Hue</div>
+            <div><span className="font-semibold text-slate-900">sku</span> — Unique product code</div>
+            <div><span className="font-semibold text-slate-900">modelNumber</span> — Hardware model</div>
+            <div><span className="font-semibold text-slate-900">category</span> — Lighting, Security, etc.</div>
+            <div><span className="font-semibold text-slate-900">price</span> — Numeric unit price</div>
+            <div><span className="font-semibold text-slate-900">compatibleEcosystems</span> — Alexa|Google Home|Matter</div>
+            <div><span className="font-semibold text-slate-900">supportedFeatures</span> — Smart switches|Smart lighting</div>
+            <div><span className="font-semibold text-slate-900">suitableRooms</span> — Living room|Bedroom</div>
+            <div><span className="font-semibold text-slate-900">connectivityType</span> — Wi-Fi, Zigbee, Thread, PoE</div>
+            <div><span className="font-semibold text-slate-900">isAccessory</span> — true or false (hub/bridge)</div>
+            <div><span className="font-semibold text-slate-900">requiredAccessoryIds</span> — Hub IDs or SKUs</div>
+            <div><span className="font-semibold text-slate-900">requiredAccessoryNotes</span> — Hub note</div>
+            <div><span className="font-semibold text-slate-900">installationRequirements</span> — Wiring/power note</div>
+            <div><span className="font-semibold text-slate-900">compatibilityLimitations</span> — Constraints</div>
+            <div><span className="font-semibold text-slate-900">stockQuantity</span> — Integer stock count</div>
+            <div><span className="font-semibold text-slate-900">status</span> — active or inactive</div>
+            <div><span className="font-semibold text-slate-900">description / imageUrl</span> — Details &amp; URL</div>
+          </div>
+        </div>
+      )}
 
       {csvFeedback && (
         <div className="p-3.5 rounded-lg bg-slate-100 border border-slate-200 text-xs text-slate-800 flex items-center justify-between">
