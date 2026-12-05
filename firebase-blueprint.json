@@ -1,0 +1,304 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Customer account profile with contact details.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 150 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "role": { "type": "string", "enum": ["customer"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "phone", "role", "createdAt", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized SmartHome Desk administrator profile.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 150 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["super_admin", "admin"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "email", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Smart home automation product category.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "sortOrder": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "slug", "description", "sortOrder", "active", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Smart home product or accessory in the business catalogue.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "modelNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "imageUrl": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "price": { "type": "number" },
+        "compatibleEcosystems": { "type": "array" },
+        "supportedFeatures": { "type": "array" },
+        "suitableRooms": { "type": "array" },
+        "connectivityType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "isAccessory": { "type": "boolean" },
+        "requiredAccessoryIds": { "type": "array" },
+        "requiredAccessoryNotes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "installationRequirements": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "compatibilityLimitations": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "stockQuantity": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "name",
+        "brand",
+        "sku",
+        "modelNumber",
+        "category",
+        "description",
+        "imageUrl",
+        "price",
+        "compatibleEcosystems",
+        "supportedFeatures",
+        "suitableRooms",
+        "connectivityType",
+        "isAccessory",
+        "requiredAccessoryIds",
+        "requiredAccessoryNotes",
+        "installationRequirements",
+        "compatibilityLimitations",
+        "stockQuantity",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Customer smart home requirement submission and matching snapshot.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "customerEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 150 },
+        "customerPhone": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "propertyType": {
+          "type": "string",
+          "enum": ["Apartment", "Independent house", "Villa", "Commercial property"]
+        },
+        "floors": { "type": "number" },
+        "totalRooms": { "type": "number" },
+        "selectedRooms": { "type": "array" },
+        "roomSelections": { "type": "array" },
+        "requestedAutomations": { "type": "array" },
+        "budgetMin": { "type": "number" },
+        "budgetMax": { "type": "number" },
+        "preferredEcosystem": {
+          "type": "string",
+          "enum": ["Amazon Alexa", "Google Home", "Apple Home", "Matter", "No preference"]
+        },
+        "connectivityPreference": {
+          "type": "string",
+          "enum": ["Wireless", "Wired", "Hybrid / No preference"]
+        },
+        "installationType": {
+          "type": "string",
+          "enum": ["New installation", "Upgrading an existing home"]
+        },
+        "additionalRequirements": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "matchedBestIds": { "type": "array" },
+        "matchedAccessoryIds": { "type": "array" },
+        "matchedAlternativeIds": { "type": "array" },
+        "unmatchedRequirements": { "type": "array" },
+        "estimatedTotal": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "New",
+            "Under Review",
+            "Products Matched",
+            "Quotation Prepared",
+            "Quotation Sent",
+            "Approved",
+            "Rejected",
+            "Completed"
+          ]
+        },
+        "adminNotes": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "customerId",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "propertyType",
+        "floors",
+        "totalRooms",
+        "selectedRooms",
+        "roomSelections",
+        "requestedAutomations",
+        "budgetMin",
+        "budgetMax",
+        "preferredEcosystem",
+        "connectivityPreference",
+        "installationType",
+        "additionalRequirements",
+        "matchedBestIds",
+        "matchedAccessoryIds",
+        "matchedAlternativeIds",
+        "unmatchedRequirements",
+        "estimatedTotal",
+        "status",
+        "adminNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "Itemized smart home quotation linked to an enquiry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quotationNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "enquiryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "customerEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 150 },
+        "customerPhone": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "items": { "type": "array" },
+        "accessories": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "installationCharge": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "taxRate": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "finalTotal": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["Draft", "Pending Approval", "Approved", "Sent to Customer", "Customer Accepted", "Rejected"]
+        },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "validUntil": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "quotationNumber",
+        "enquiryId",
+        "customerId",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "items",
+        "accessories",
+        "subtotal",
+        "installationCharge",
+        "discountAmount",
+        "taxRate",
+        "taxAmount",
+        "finalTotal",
+        "status",
+        "notes",
+        "validUntil",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Setting": {
+      "title": "Setting",
+      "description": "Global platform configuration for installation fees, tax, currency, and company details.",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "companyEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 150 },
+        "companyPhone": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "companyAddress": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "currencySymbol": { "type": "string", "minLength": 1, "maxLength": 8 },
+        "currencyCode": { "type": "string", "minLength": 3, "maxLength": 8 },
+        "installationFeeType": { "type": "string", "enum": ["flat", "percentage", "per_room"] },
+        "installationFeeValue": { "type": "number" },
+        "defaultTaxRate": { "type": "number" },
+        "quotationValidityDays": { "type": "number" },
+        "quotationTerms": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "companyName",
+        "companyEmail",
+        "companyPhone",
+        "companyAddress",
+        "currencySymbol",
+        "currencyCode",
+        "installationFeeType",
+        "installationFeeValue",
+        "defaultTaxRate",
+        "quotationValidityDays",
+        "quotationTerms",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Customer user profiles isolated by owner UID."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin user authorization records."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Product categories in the business catalogue."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Smart home hardware and service products."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/Enquiry" },
+      "description": "Customer requirement enquiries and product matches."
+    },
+    "/quotations/{quotationId}": {
+      "schema": { "$ref": "#/entities/Quotation" },
+      "description": "Quotation documents tied to customer enquiries."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/Setting" },
+      "description": "Global business and quotation settings."
+    }
+  }
+}

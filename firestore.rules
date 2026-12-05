@@ -1,0 +1,383 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true
+        ) ||
+        (
+          request.auth.token.email == 'eshaan.automotivemail@gmail.com' &&
+          request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    function isNonEmptyStringList(listVal, maxLen) {
+      return listVal is list && listVal.size() >= 1 && listVal.size() <= maxLen && listVal[0] is string;
+    }
+
+    function isOptionalStringList(listVal, maxLen) {
+      return listVal is list && listVal.size() <= maxLen && (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    // Entity validation helpers
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'phone', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.phone is string && data.phone.size() <= 30 &&
+        data.role == 'customer' &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'username', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'username', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 60 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.role in ['super_admin', 'admin'] &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'description', 'sortOrder', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'slug', 'description', 'sortOrder', 'active', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 &&
+        data.description is string && data.description.size() <= 500 &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'brand', 'sku', 'modelNumber', 'category', 'description', 'imageUrl',
+          'price', 'compatibleEcosystems', 'supportedFeatures', 'suitableRooms',
+          'connectivityType', 'isAccessory', 'requiredAccessoryIds', 'requiredAccessoryNotes',
+          'installationRequirements', 'compatibilityLimitations', 'stockQuantity', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'brand', 'sku', 'modelNumber', 'category', 'description', 'imageUrl',
+          'price', 'compatibleEcosystems', 'supportedFeatures', 'suitableRooms',
+          'connectivityType', 'isAccessory', 'requiredAccessoryIds', 'requiredAccessoryNotes',
+          'installationRequirements', 'compatibilityLimitations', 'stockQuantity', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+        data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 80 &&
+        data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 64 &&
+        data.modelNumber is string && data.modelNumber.size() >= 1 && data.modelNumber.size() <= 80 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        data.description is string && data.description.size() <= 2000 &&
+        data.imageUrl is string && data.imageUrl.size() <= 1000 &&
+        data.price is number && data.price >= 0 && data.price <= 100000000 &&
+        isOptionalStringList(data.compatibleEcosystems, 10) &&
+        isOptionalStringList(data.supportedFeatures, 25) &&
+        isOptionalStringList(data.suitableRooms, 15) &&
+        data.connectivityType is string && data.connectivityType.size() >= 1 && data.connectivityType.size() <= 60 &&
+        data.isAccessory is bool &&
+        isOptionalStringList(data.requiredAccessoryIds, 10) &&
+        data.requiredAccessoryNotes is string && data.requiredAccessoryNotes.size() <= 500 &&
+        data.installationRequirements is string && data.installationRequirements.size() <= 500 &&
+        data.compatibilityLimitations is string && data.compatibilityLimitations.size() <= 500 &&
+        data.stockQuantity is number && data.stockQuantity >= 0 && data.stockQuantity <= 1000000 &&
+        data.status in ['active', 'inactive'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll([
+          'id', 'customerId', 'customerName', 'customerEmail', 'customerPhone',
+          'propertyType', 'floors', 'totalRooms', 'selectedRooms', 'roomSelections',
+          'requestedAutomations', 'budgetMin', 'budgetMax', 'preferredEcosystem',
+          'connectivityPreference', 'installationType', 'additionalRequirements',
+          'matchedBestIds', 'matchedAccessoryIds', 'matchedAlternativeIds',
+          'unmatchedRequirements', 'estimatedTotal', 'status', 'adminNotes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'customerId', 'customerName', 'customerEmail', 'customerPhone',
+          'propertyType', 'floors', 'totalRooms', 'selectedRooms', 'roomSelections',
+          'requestedAutomations', 'budgetMin', 'budgetMax', 'preferredEcosystem',
+          'connectivityPreference', 'installationType', 'additionalRequirements',
+          'matchedBestIds', 'matchedAccessoryIds', 'matchedAlternativeIds',
+          'unmatchedRequirements', 'estimatedTotal', 'status', 'adminNotes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.customerId) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 150 &&
+        data.customerPhone is string && data.customerPhone.size() <= 30 &&
+        data.propertyType in ['Apartment', 'Independent house', 'Villa', 'Commercial property'] &&
+        data.floors is number && data.floors >= 1 && data.floors <= 50 &&
+        data.totalRooms is number && data.totalRooms >= 1 && data.totalRooms <= 100 &&
+        isNonEmptyStringList(data.selectedRooms, 15) &&
+        data.roomSelections is list && data.roomSelections.size() >= 1 && data.roomSelections.size() <= 15 && data.roomSelections[0] is map &&
+        isNonEmptyStringList(data.requestedAutomations, 30) &&
+        data.budgetMin is number && data.budgetMin >= 0 &&
+        data.budgetMax is number && data.budgetMax >= data.budgetMin && data.budgetMax <= 1000000000 &&
+        data.preferredEcosystem in ['Amazon Alexa', 'Google Home', 'Apple Home', 'Matter', 'No preference'] &&
+        data.connectivityPreference in ['Wireless', 'Wired', 'Hybrid / No preference'] &&
+        data.installationType in ['New installation', 'Upgrading an existing home'] &&
+        data.additionalRequirements is string && data.additionalRequirements.size() <= 2000 &&
+        isOptionalStringList(data.matchedBestIds, 50) &&
+        isOptionalStringList(data.matchedAccessoryIds, 30) &&
+        isOptionalStringList(data.matchedAlternativeIds, 50) &&
+        isOptionalStringList(data.unmatchedRequirements, 30) &&
+        data.estimatedTotal is number && data.estimatedTotal >= 0 &&
+        data.status in ['New', 'Under Review', 'Products Matched', 'Quotation Prepared', 'Quotation Sent', 'Approved', 'Rejected', 'Completed'] &&
+        data.adminNotes is string && data.adminNotes.size() <= 2000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuotation(data) {
+      return data.keys().hasAll([
+          'id', 'quotationNumber', 'enquiryId', 'customerId', 'customerName',
+          'customerEmail', 'customerPhone', 'items', 'accessories', 'subtotal',
+          'installationCharge', 'discountAmount', 'taxRate', 'taxAmount',
+          'finalTotal', 'status', 'notes', 'validUntil', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'quotationNumber', 'enquiryId', 'customerId', 'customerName',
+          'customerEmail', 'customerPhone', 'items', 'accessories', 'subtotal',
+          'installationCharge', 'discountAmount', 'taxRate', 'taxAmount',
+          'finalTotal', 'status', 'notes', 'validUntil', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.quotationNumber is string && data.quotationNumber.size() >= 1 && data.quotationNumber.size() <= 40 &&
+        isValidId(data.enquiryId) &&
+        isValidId(data.customerId) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 150 &&
+        data.customerPhone is string && data.customerPhone.size() <= 30 &&
+        data.items is list && data.items.size() <= 80 && (data.items.size() == 0 || data.items[0] is map) &&
+        data.accessories is list && data.accessories.size() <= 50 && (data.accessories.size() == 0 || data.accessories[0] is map) &&
+        data.subtotal is number && data.subtotal >= 0 &&
+        data.installationCharge is number && data.installationCharge >= 0 &&
+        data.discountAmount is number && data.discountAmount >= 0 &&
+        data.taxRate is number && data.taxRate >= 0 && data.taxRate <= 100 &&
+        data.taxAmount is number && data.taxAmount >= 0 &&
+        data.finalTotal is number && data.finalTotal >= 0 &&
+        data.status in ['Draft', 'Pending Approval', 'Approved', 'Sent to Customer', 'Customer Accepted', 'Rejected'] &&
+        data.notes is string && data.notes.size() <= 2000 &&
+        data.validUntil is string && data.validUntil.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSetting(data) {
+      return data.keys().hasAll([
+          'companyName', 'companyEmail', 'companyPhone', 'companyAddress',
+          'currencySymbol', 'currencyCode', 'installationFeeType', 'installationFeeValue',
+          'defaultTaxRate', 'quotationValidityDays', 'quotationTerms', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'companyName', 'companyEmail', 'companyPhone', 'companyAddress',
+          'currencySymbol', 'currencyCode', 'installationFeeType', 'installationFeeValue',
+          'defaultTaxRate', 'quotationValidityDays', 'quotationTerms', 'updatedAt'
+        ]) &&
+        data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120 &&
+        data.companyEmail is string && data.companyEmail.size() >= 3 && data.companyEmail.size() <= 150 &&
+        data.companyPhone is string && data.companyPhone.size() <= 40 &&
+        data.companyAddress is string && data.companyAddress.size() <= 300 &&
+        data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 8 &&
+        data.currencyCode is string && data.currencyCode.size() >= 3 && data.currencyCode.size() <= 8 &&
+        data.installationFeeType in ['flat', 'percentage', 'per_room'] &&
+        data.installationFeeValue is number && data.installationFeeValue >= 0 &&
+        data.defaultTaxRate is number && data.defaultTaxRate >= 0 && data.defaultTaxRate <= 50 &&
+        data.quotationValidityDays is number && data.quotationValidityDays >= 1 && data.quotationValidityDays <= 365 &&
+        data.quotationTerms is string && data.quotationTerms.size() <= 2000 &&
+        data.updatedAt is timestamp;
+    }
+
+    // Collections
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'email', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(adminId) &&
+        isValidAdminUser(incoming()) &&
+        incoming().uid == adminId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isSignedIn() && isValidId(adminId) &&
+        isValidAdminUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isValidId(adminId) && isAdmin() && adminId != request.auth.uid;
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(categoryId) &&
+        isValidCategory(incoming()) &&
+        incoming().id == categoryId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(categoryId) &&
+        isValidCategory(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (existing().status == 'active' || isAdmin());
+      allow list: if existing().status == 'active' || isAdmin();
+      allow create: if isAdmin() && isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().id == productId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    match /enquiries/{enquiryId} {
+      allow get: if isSignedIn() && isValidId(enquiryId) && (existing().customerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(enquiryId) &&
+        isValidEnquiry(incoming()) &&
+        incoming().id == enquiryId &&
+        incoming().customerId == request.auth.uid &&
+        incoming().status == 'New' &&
+        incoming().adminNotes == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(enquiryId) &&
+        isValidEnquiry(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().customerId == existing().customerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().customerId == request.auth.uid &&
+            existing().status == 'New' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['additionalRequirements', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(enquiryId);
+    }
+
+    match /quotations/{quotationId} {
+      allow get: if isSignedIn() && isValidId(quotationId) && (existing().customerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().customerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(quotationId) &&
+        isValidQuotation(incoming()) &&
+        incoming().id == quotationId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().customerId == request.auth.uid &&
+            incoming().status == 'Draft' &&
+            exists(/databases/$(database)/documents/enquiries/$(incoming().enquiryId)) &&
+            get(/databases/$(database)/documents/enquiries/$(incoming().enquiryId)).data.customerId == request.auth.uid
+          )
+        );
+      allow update: if isSignedIn() && isValidId(quotationId) &&
+        isValidQuotation(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().enquiryId == existing().enquiryId &&
+        incoming().customerId == existing().customerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().customerId == request.auth.uid &&
+            existing().status == 'Sent to Customer' &&
+            incoming().status in ['Customer Accepted', 'Rejected'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(quotationId);
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'global' || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(settingId) &&
+        isValidSetting(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(settingId) &&
+        isValidSetting(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+  }
+}
